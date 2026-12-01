@@ -218,6 +218,8 @@ html[data-theme="dark"] .trial-bar{background:#3A3016;border-color:#6B5A23;color
 .btn.gr{background:var(--gr)}.btn.rd{background:#B3261E}
 .btn.sm{flex:none;padding:6px 10px;font-size:12.5px;border-radius:8px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
+.mgr-st{margin:8px 0 10px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.5;background:#fff4e5;border:1px solid #f3b45a;color:#7a3e00}.mgr-st.on{background:#e8f6ec;border-color:#8fd0a2;color:#145c2c}.mgr-st small{opacity:.8}
+.mini.mgr-on{background:#e8f6ec!important;border-color:#5fb878!important;color:#145c2c!important;font-weight:800}
 .hint{font-size:12px;color:var(--mute);margin:6px 0 0;line-height:1.5}
 .sc-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.sc-tools input{flex:1;min-width:160px}.sc-sum{font-size:12px;color:var(--mute)}
 .sc-list{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
@@ -525,7 +527,7 @@ table.t.acc .pill{white-space:normal;font-size:10.5px;padding:3px 6px;line-heigh
    ===================================================================== */
 (function(){
 'use strict';
-const APP_VERSION = '1.11.4';
+const APP_VERSION = '1.11.5';
 const APP_DATE = '2026-11-19';
 const CREATOR = 'Rat Rae Choi';
 const WEB_URL = 'https://sadness500-boop.github.io/S-Tec-Operations-and-Sales-Integrated-Management-System/';
@@ -1687,6 +1689,8 @@ async function userManager(u){
   await ensureOrgs();
   const cur = u.manager || {orgs:[], perms:null};
   pop(`<h3>🧑‍💼 조직 관리자 지정</h3><p>${E(u.name || u.email)} · ${E(u.email)}<br>맡은 조직(그 아래 조직 포함)의 가입자만, 켜 준 일만 처리합니다. 제작자만 지정할 수 있습니다.</p>
+    ${(cur.orgs || []).length ? `<div class="mgr-st on">✔ 지정됨 — 맡은 조직: <b>${E(cur.orgs.map(o => orgPath(o) || o).join(', '))}</b><br><small>아래 체크는 지금 저장되어 있는 권한입니다.</small></div>`
+      : `<div class="mgr-st">⚠ 아직 지정 안 됨 — 아래 체크는 권장값입니다.<br><small>맡을 조직을 고르고 「저장」을 눌러야 권한이 생깁니다.</small></div>`}
     <label class="p-f"><span>맡을 회사 · 조직 (Ctrl 누르고 여러 개)</span><select id="mgO" multiple size="8">${orgOptions(null, {disable: o => o.kind === '그룹'})}</select></label>
     ${mgrPermsHtml(cur.perms)}
     <div class="p-row">${(cur.orgs || []).length ? '<button class="btn rd" id="mgOff">조직 관리자 해제</button>' : ''}<button class="btn sec" id="mgX">취소</button><button class="btn" id="mgV">저장</button></div>`);
@@ -1920,7 +1924,7 @@ async function admUsers(reload){
         ${ORG_SERVER && mperm('scope') && (isOwner() || !(u.extra && u.extra.scope_lock)) ? `<button class="mini" data-a="scope" data-u="${u.id}">🗺 관리범위</button>` : ''}
         ${isAdmin() ? `<button class="mini nv" data-a="temp" data-u="${u.id}">🔑 임시비번</button><button class="mini" data-a="force_logout" data-u="${u.id}">⏏ 강제 로그아웃</button>` : ''}
         <button class="mini" data-a="memo" data-u="${u.id}">📝</button>
-        ${isOwner() && ORG_SERVER && u.role === 'user' ? `<button class="mini nv" data-a="mgr" data-u="${u.id}">🧑‍💼 조직 관리자</button><button class="mini" data-a="extra" data-u="${u.id}" style="color:#9A5B00">⭐ 추가 권한</button>` : ''}
+        ${isOwner() && ORG_SERVER && u.role === 'user' ? `<button class="mini nv${u.manager ? ' mgr-on' : ''}" data-a="mgr" data-u="${u.id}" title="${u.manager ? '조직 관리자로 지정됨 — 눌러서 맡은 조직 · 권한 보기 / 바꾸기 / 해제' : '아직 조직 관리자 아님 — 눌러서 지정'}">🧑‍💼 조직 관리자${u.manager ? ' ✔ 지정됨' : ''}</button><button class="mini" data-a="extra" data-u="${u.id}" style="color:#9A5B00">⭐ 추가 권한</button>` : ''}
         ${isOwner() ? `<button class="mini" data-a="role" data-u="${u.id}">역할</button><button class="mini rd" data-a="delete" data-u="${u.id}">삭제</button>` : ''}
       </div>`}</td></tr>`).join('') || '<tr><td colspan="8">해당하는 사용자가 없습니다</td></tr>';
     $('uBody').querySelectorAll('button[data-a]').forEach(b => b.onclick = () => userAction(U.find(x => x.id === b.dataset.u), b.dataset.a));

@@ -1,9 +1,9 @@
 {
-  "version": "1.11.4",
+  "version": "1.11.5",
   "date": "2026-12-02",
-  "note": "2026.12.01 조직개편(2027 전사 조직도) 반영 · 고객 불만처리·법률 대응·업무표준화·출입관리에 에스텍 그룹 전체 사업장(그룹사 포함) · 상단 「내 정보 등록」 버튼 정리 — 이름 칸 › 「내 정보 수정」에서 등록(미등록이면 이름 칸에 빨간 점)",
-  "html": "releases/S-Tec-Operations-and-Sales-Integrated-Management-System_v1.11.4.html",
-  "apk": "releases/S-Tec-Operations-and-Sales-Integrated-Management-System_v1.11.4.apk",
+  "note": "👥 사용자 — 조직 관리자로 지정된 사람은 버튼이 「🧑‍💼 조직 관리자 ✔ 지정됨」(초록)으로 보이고, 지정 창 맨 위에 지정됨(맡은 조직)/아직 지정 안 됨(아래는 권장값) 안내 표시",
+  "html": "releases/S-Tec-Operations-and-Sales-Integrated-Management-System_v1.11.5.html",
+  "apk": "releases/S-Tec-Operations-and-Sales-Integrated-Management-System_v1.11.5.apk",
   "pc": "https://github.com/sadness500-boop/S-Tec-Operations-and-Sales-Integrated-Management-System/releases/download/pc-latest/S-Tec-Operations-PC-Setup.exe",
   "pc_min": "1.9.13"
 }
