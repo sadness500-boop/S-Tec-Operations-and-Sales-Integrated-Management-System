@@ -525,7 +525,7 @@ table.t.acc .pill{white-space:normal;font-size:10.5px;padding:3px 6px;line-heigh
    ===================================================================== */
 (function(){
 'use strict';
-const APP_VERSION = '1.11.2';
+const APP_VERSION = '1.11.3';
 const APP_DATE = '2026-11-19';
 const CREATOR = 'Rat Rae Choi';
 const WEB_URL = 'https://sadness500-boop.github.io/S-Tec-Operations-and-Sales-Integrated-Management-System/';
@@ -2238,7 +2238,7 @@ function editProgram(p){
       <label class="p-f"><span>현재 버전</span><input id="pgV" value="${E(p.version)}" placeholder="예: 1.0.0"></label>
       <label class="p-f"><span>최소 버전</span><input id="pgM" value="${E(p.min_version)}"></label>
     </div>
-    <div class="seg" style="margin-top:8px"><label><input type="checkbox" id="pgT" ${p.trial_ok ? 'checked' : ''}> 🎁 체험 허용 (가입 없이 체험하는 사람이 고를 수 있음)</label><label><input type="checkbox" id="pgP" ${p.open_all ? 'checked' : ''}> 전체 공개 (로그인한 모든 계정 · 관리범위 · 조직 공개 지정 없이)</label><label><input type="checkbox" id="pgB" ${p.beta ? 'checked' : ''}> 시험 공개 (제작자·관리자만)</label><label><input type="checkbox" id="pgS" ${p.visible ? 'checked' : ''}> 메뉴에 표시 (시스템 공개)</label><label><input type="checkbox" id="pgA" ${p.uses_access ? 'checked' : ''}> 프로그램별 권한 사용</label></div>
+    <div class="seg" style="margin-top:8px"><label><input type="checkbox" id="pgTr" ${p.trial_ok ? 'checked' : ''}> 🎁 체험 허용 (가입 없이 체험하는 사람이 고를 수 있음)</label><label><input type="checkbox" id="pgP" ${p.open_all ? 'checked' : ''}> 전체 공개 (로그인한 모든 계정 · 관리범위 · 조직 공개 지정 없이)</label><label><input type="checkbox" id="pgB" ${p.beta ? 'checked' : ''}> 시험 공개 (제작자·관리자만)</label><label><input type="checkbox" id="pgS" ${p.visible ? 'checked' : ''}> 메뉴에 표시 (시스템 공개)</label><label><input type="checkbox" id="pgA" ${p.uses_access ? 'checked' : ''}> 프로그램별 권한 사용</label></div>
     <label class="p-f" style="margin-top:8px"><span>세부 기능 — 한 줄에 「코드=이름」 (예: new=신규 견적) · 프로그램이 이 코드를 알아야 동작합니다</span><textarea id="pgFt" rows="3">${E((p.features || []).map(f => f.key + '=' + f.name).join('\n'))}</textarea></label>
     <div class="seg" id="pgFo">${(p.features || []).map(f => `<label><input type="checkbox" value="${E(f.key)}" ${p.features_on == null || p.features_on.includes(f.key) ? 'checked' : ''}> ${E(f.name)} 공개</label>`).join('')}</div>
     <div class="p-row"><button class="btn sec" id="pgX">취소</button>${n ? '' : '<button class="btn rd" id="pgD">삭제</button>'}<button class="btn" id="pgSv">저장</button></div>`);
@@ -2247,7 +2247,7 @@ function editProgram(p){
     const {error} = await SB.rpc('admin_delete_program', {p_code:p.code}); if(error){ admErr(error); return; } closePop(); toast('삭제했습니다'); ADM.progs = []; admTab('programs'); loadPrograms(); };
   $('pgSv').onclick = async () => {
     const v = {code:$('pgC').value.trim().toLowerCase(), name:$('pgN').value.trim(), full_name:$('pgF').value.trim(), url:$('pgU').value.trim(), icon:$('pgI').value.trim(), color:$('pgK').value,
-      sort:+$('pgO').value || 100, visible:$('pgS').checked, beta:$('pgB').checked, uses_access:$('pgP').checked ? false : $('pgA').checked, open_all:$('pgP').checked, trial_ok:$('pgT').checked, version:$('pgV').value.trim(), min_version:$('pgM').value.trim(), note:$('pgT').value.trim()};
+      sort:+$('pgO').value || 100, visible:$('pgS').checked, beta:$('pgB').checked, uses_access:$('pgP').checked ? false : $('pgA').checked, open_all:$('pgP').checked, trial_ok:$('pgTr').checked, version:$('pgV').value.trim(), min_version:$('pgM').value.trim(), note:$('pgT').value.trim()};
     v.features = $('pgFt').value.split(/\n/).map(l => l.trim()).filter(Boolean).map(l => { const i = l.indexOf('='); return i > 0 ? {key:l.slice(0, i).trim(), name:l.slice(i + 1).trim()} : {key:l, name:l}; });
     const onBoxes = [...document.querySelectorAll('#pgFo input')], offKeys = onBoxes.filter(c => !c.checked).map(c => c.value);
     v.features_on = offKeys.length ? v.features.map(f => f.key).filter(k => !offKeys.includes(k)) : null;
