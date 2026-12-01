@@ -525,7 +525,7 @@ table.t.acc .pill{white-space:normal;font-size:10.5px;padding:3px 6px;line-heigh
    ===================================================================== */
 (function(){
 'use strict';
-const APP_VERSION = '1.11.1';
+const APP_VERSION = '1.11.2';
 const APP_DATE = '2026-11-19';
 const CREATOR = 'Rat Rae Choi';
 const WEB_URL = 'https://sadness500-boop.github.io/S-Tec-Operations-and-Sales-Integrated-Management-System/';
@@ -689,7 +689,10 @@ function viewSignup(){
     <form id="fSign">
       <label class="g-f"><span>이름</span><input id="sName" required maxlength="30" placeholder="홍길동"></label>
       <div id="sOrgWrap"><label class="g-f"><span>소속 · 부서</span><input id="sDept" maxlength="40" placeholder="예: 에스텍베스트 동부지사"></label></div>
-      <label class="g-f"><span>연락처</span><input id="sPhone" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
+      <label class="g-f"><span>직책</span><input id="sTitle" maxlength="30" placeholder="예: 지사장, 과장, 소장"></label>
+      <label class="g-f"><span>휴대폰</span><input id="sPhone" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
+      <label class="g-f"><span>사무실 전화 (선택)</span><input id="sTel" inputmode="tel" maxlength="20" placeholder="051-000-0000"></label>
+      <div class="g-f"><span>내 사진 (선택 · 견적서 · 보고서 담당자 칸에 들어감)</span><div style="display:flex;gap:10px;align-items:center"><span id="sPhV" style="width:56px;height:56px;border-radius:12px;background:#eef1f8;display:grid;place-items:center;overflow:hidden;flex:none">👤</span><input id="sPhoto" type="file" accept="image/*"></div></div>
       <label class="g-f"><span>아이디 (이메일)</span><input id="sEmail" type="email" required autocomplete="username"></label>
       <label class="g-f"><span>비밀번호 (8자 이상)</span><input id="sPw" type="password" required minlength="8" autocomplete="new-password"></label>
       <label class="g-f"><span>비밀번호 확인</span><input id="sPw2" type="password" required minlength="8" autocomplete="new-password"></label>
@@ -698,6 +701,8 @@ function viewSignup(){
     <div class="g-links"><a id="toLogin">← 로그인으로</a><span></span></div>` + SIGN;
   $('toLogin').onclick = () => { INVITE = null; viewLogin(); };
   $('fSign').onsubmit = async e => { e.preventDefault(); await doSignup(); };
+  SIGN_PHOTO = '';
+  $('sPhoto').onchange = async e => { const f = e.target.files[0]; if(!f) return; try{ SIGN_PHOTO = await window.STEC_BAR.shrinkPhoto(f); $('sPhV').innerHTML = `<img src="${SIGN_PHOTO}" alt="" style="width:100%;height:100%;object-fit:cover">`; }catch(er){ gmsg('err', E(er.message || '사진을 읽지 못했습니다')); } };
   if(iv){   // 초대: 미리 적힌 내용 · 소속은 초대에 정해져 있음
     $('sName').value = iv.name || ''; $('sPhone').value = iv.phone || '';
     if(iv.email){ $('sEmail').value = iv.email; $('sEmail').readOnly = true; }
@@ -777,6 +782,7 @@ async function doLogin(){
   lsSet(LS.last, em); lsSet(LS.loginAt, new Date().toISOString());
   await checkin('login');
 }
+let SIGN_PHOTO = '';
 async function doSignup(){
   const name = $('sName').value.trim(), phone = $('sPhone').value.trim();
   const em = $('sEmail').value.trim().toLowerCase(), pw = $('sPw').value, pw2 = $('sPw2').value;
@@ -786,6 +792,7 @@ async function doSignup(){
   if(INVITE) meta.invite = INVITE.token;
   if(HANDOFF) meta.trial_handoff = HANDOFF;
   const b = $('sGo'); busy(b, true, '신청 중…');
+  try{ localStorage.setItem('stec_me_pending', JSON.stringify({email: em, title: ($('sTitle') && $('sTitle').value.trim()) || '', tel: ($('sTel') && $('sTel').value.trim()) || '', photo: SIGN_PHOTO || ''})); }catch(e){}
   const {data, error} = await SB.auth.signUp({email:em, password:pw, options:{data:meta, emailRedirectTo: /^https?:/.test(location.protocol) ? location.origin + location.pathname : WEB_URL}});
   busy(b, false, '가입 신청');
   if(error){ gmsg('err', E(errKo(error.message))); return; }
