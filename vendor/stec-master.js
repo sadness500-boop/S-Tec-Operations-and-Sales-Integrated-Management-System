@@ -118,7 +118,9 @@
     stac: { en: 'S-Tec Integrated Access Control System', ko: '통합 출입관리 시스템', uses: { companies: CO_BASIC, orgs: ORG_BASIC, sites: SITE_BASIC },
       what: '출입관리를 운영할 사업장(고객사)과 담당 조직(지사)을 고를 수 있게 넣습니다.' },
     stsh: { en: 'S-Tec Safety & Health Management System', ko: '안전보건 관리 시스템', uses: { companies: CO_BASIC, orgs: ORG_BASIC, sites: SITE_BASIC },
-      what: '위험성평가 · TBM · 안전점검 · 아차사고를 기록할 사업장(고객사)과 담당 조직(지사 · 안전 담당)을 고를 수 있게 넣습니다.' }
+      what: '위험성평가 · TBM · 안전점검 · 아차사고를 기록할 사업장(고객사)과 담당 조직(지사 · 안전 담당)을 고를 수 있게 넣습니다.' },
+    stpf: { en: 'S-Tec Profit Management System', ko: '손익관리 시스템', uses: { companies: CO_BASIC, orgs: ORG_BASIC, sites: SITE_BASIC },
+      what: '월 손익을 관리할 사업장(고객사) · 계약과 간접비를 배부할 담당 조직(지사 · 본부)을 고를 수 있게 넣습니다.' }
   };
   function programSpec(code) {
     var p = PROGRAMS[code] || PROGRAMS.stim, sheets = [];

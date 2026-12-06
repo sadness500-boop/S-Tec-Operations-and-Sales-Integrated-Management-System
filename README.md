@@ -18,6 +18,8 @@
 | 10 | S-Tec Performance Management System | 성과 관리 시스템 | S-Tec-Performance-Management-System |
 | 11 | S-Tec Remote Data Extraction Program | 데이터 추출 프로그램 | Remote-data-extraction-program |
 | 12 | S-Tec Integrated Access Control System | 통합 출입관리 시스템 | S-Tec-Integrated-Access-Control-System |
+| 13 | S-Tec Safety & Health Management System | 안전보건 관리 시스템 | S-Tec-Safety-and-Health-Management-System |
+| 14 | S-Tec Profit Management System | 손익관리 시스템 | S-Tec-Profit-Management-System |
 
 - 웹 주소: https://sadness500-boop.github.io/S-Tec-Operations-and-Sales-Integrated-Management-System/
 - 미리보기(데모 모드, 서버 연결 없음): 위 주소 끝에 `?demo=1` (일반 사용자 화면은 `?demo=1&as=user`)
