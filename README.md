@@ -18,6 +18,7 @@
 | 10 | S-Tec Performance Management System | 성과 관리 시스템 | S-Tec-Performance-Management-System |
 | 11 | S-Tec Remote Data Extraction Program | 데이터 추출 프로그램 | Remote-data-extraction-program |
 | 12 | S-Tec Integrated Access Control System | 통합 출입관리 시스템 | S-Tec-Integrated-Access-Control-System |
+| 14 | Daily Inspection Route | 일일 점검 경로 | Daily-Inspection-Route |
 
 - 웹 주소: https://sadness500-boop.github.io/S-Tec-Operations-and-Sales-Integrated-Management-System/
 - 미리보기(데모 모드, 서버 연결 없음): 위 주소 끝에 `?demo=1` (일반 사용자 화면은 `?demo=1&as=user`)
@@ -85,6 +86,10 @@ Designed & Developed by Rat Rae Choi
 - `vendor/stec-master.js` — 10개 프로그램이 함께 쓰는 기준정보 도구: 엑셀 양식 만들기 · 불러오기(미리보기·검사) · 지사·사업장·회사 목록에 더하기
 - 관리 콘솔 「🏢 기준정보」 탭, 각 프로그램 왼쪽 아래 「📂 자료」 버튼
 - `forms/` — 프로그램별 자료 입력 양식(엑셀)과 작성 안내서(PDF)
+
+#### v1.11.7
+- 프로그램 카드 「Daily Inspection Route(일일 점검 경로)」 추가 — `stdr`, https://sadness500-boop.github.io/Daily-Inspection-Route/ · 「오늘의 뽑기판」 바로 앞(sort 115)
+- 서버 등록부: `server/supabase_stdr_register.sql` (또는 Daily-Inspection-Route 저장소의 `server/supabase_stdr.sql`)
 
 #### v1.11.6
 - 에스텍베스트 대표이사 변경 반영(진종세) — 견적시스템·안전보건 관리 시스템·사업장 현황 지도·업무량 기반 산정 화면과 출력물
