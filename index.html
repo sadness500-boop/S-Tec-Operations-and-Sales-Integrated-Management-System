@@ -931,6 +931,13 @@ async function openProgram(code){
   if(!pg.url){ toast('실행 주소가 아직 등록되지 않았습니다'); return; }
   if(DEMO){ toast(`데모 모드: 「${pg.full_name || pg.name}」을(를) 엽니다`); return; }
   try{ await Promise.race([SB.rpc('log_app_open', {p_app:code, p_device:deviceId(), p_device_name:deviceName()}), new Promise(r => setTimeout(r, 900))]); }catch(e){}
+  // 일일 점검 경로: 휴대폰에서는 설치된 「일일 점검 경로」 앱으로 엶(그 앱에서만 화면이 꺼져도 24시간 GPS 기록) — 앱이 없으면 웹으로
+  if(code === 'stdr' && /Android/i.test(navigator.userAgent)){
+    let gone = false; const h = () => { if(document.hidden) gone = true; }; document.addEventListener('visibilitychange', h);
+    location.href = 'stdr://open';
+    setTimeout(() => { document.removeEventListener('visibilitychange', h); if(!gone && !document.hidden) location.href = pg.url; }, 1600);
+    return;
+  }
   location.href = pg.url;
 }
 
