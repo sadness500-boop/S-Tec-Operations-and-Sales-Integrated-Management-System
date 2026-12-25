@@ -228,9 +228,14 @@
   }
   // 명부 인원을 사업장 목록(list, 이름 칸 key)에 맞춰 묶음 → [{site: list 항목|null, name, rows}]
   function rosterBySite(rows, list, key) {
-    var g = {}, out = []; (rows || []).forEach(function (r) { var k = r.site || ''; (g[k] = g[k] || []).push(r); });
-    Object.keys(g).forEach(function (k) { var al = []; g[k].forEach(function (r) { if (r.dept && al.indexOf(r.dept) < 0) al.push(r.dept); });
-      out.push({ name: k, site: k ? findSite(list || [], k, al, key) : null, rows: g[k], org: g[k][0].org, ou: g[k][0].ou_id }); });
+    // 소속부서마다 따로 맞춤(같은 사업장 이름이라도 부서 이름이 다른 사업장과 더 맞으면 그쪽으로) → 맞춘 사업장끼리 묶음
+    var byDept = {}, out = [], idx = new Map();
+    (rows || []).forEach(function (r) { var k = (r.site || '') + '\u0001' + (r.dept || ''); (byDept[k] = byDept[k] || []).push(r); });
+    Object.keys(byDept).forEach(function (k) { var R = byDept[k], r0 = R[0];
+      var hit = r0.site ? findSite(list || [], r0.site, r0.dept ? [r0.dept] : [], key) : null;
+      var gk = hit || ('n:' + (r0.site || ''));
+      var g = idx.get(gk); if (!g) { g = { name: hit ? hit[key || 'name'] : (r0.site || ''), site: hit, rows: [], org: r0.org, ou: r0.ou_id }; idx.set(gk, g); out.push(g); }
+      g.rows = g.rows.concat(R); });
     return out;
   }
   // 이름 칸에 👥 인원명부 고르기 목록을 붙임 — 고르면 onPick(사람). siteName 이 있으면 그 사업장 인원이 먼저
