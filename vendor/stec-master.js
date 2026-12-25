@@ -131,15 +131,31 @@
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   function cache() { var c; try { c = JSON.parse(lsGet(CACHE) || 'null'); } catch (e) { } c = c || { companies: [], orgs: [], sites: [], at: '' }; if (!c.rsites) c.rsites = []; return c; }
-  function token() { try { var s = JSON.parse(lsGet('stec_auth_session') || 'null'); return s && (s.access_token || (s.currentSession && s.currentSession.access_token)); } catch (e) { return null; } }
+  // 로그인 정보 — 통합 로그인(stec_auth_session)이 없거나 만료면, 이 프로그램 자체 로그인(〇〇_auth_session)에서 가장 최근 것을 씀 (APK · PC 각자 로그인 대비)
+  function sessions() {
+    var out = [], ks = ['stec_auth_session'];
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k !== 'stec_auth_session' && (/_auth_session$/.test(k) || /^sb-.*-auth-token$/.test(k) || k === 'supabase.auth.token')) ks.push(k); } } catch (e) { }
+    ks.forEach(function (k) { try { var s = JSON.parse(lsGet(k) || 'null'); if (s && s.currentSession) s = s.currentSession; if (s && s.access_token) out.push(s); } catch (e) { } });
+    var now = Date.now() / 1000;
+    out.sort(function (a, b) { var ea = +a.expires_at || 0, eb = +b.expires_at || 0; return (eb > now) - (ea > now) || eb - ea; });
+    return out;
+  }
+  function token() { var L = sessions(); return L.length ? L[0].access_token : null; }
+  // 프로그램이 이미 만든 로그인 연결(window.〇〇_AUTH.client)이 있으면 그것을 씀 — 토큰 자동 갱신
+  function liveClient() {
+    try { var ks = Object.keys(root); for (var i = 0; i < ks.length; i++) { if (!/_AUTH$/.test(ks[i])) continue; var a = root[ks[i]]; if (a && a.client && typeof a.client.rpc === 'function' && a.profile) return a.client; } } catch (e) { }
+    return null;
+  }
   function rpc(fn, body) {
+    var c = liveClient();
+    if (c) return Promise.resolve(c.rpc(fn, body || {})).then(function (r) { if (r && r.error) throw new Error(r.error.message || '서버 오류'); return r ? r.data : null; });
     var t = token(); if (!t || !root.fetch) return Promise.reject(new Error('로그인이 필요합니다'));
     return fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then(function (r) { return r.text().then(function (x) { var j = null; try { j = x ? JSON.parse(x) : null; } catch (e) { } if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('서버 오류 ' + r.status)); return j; }); });
   }
   function refresh() {
     return rpc('master_get').then(function (d) {
-      if (!d || !d.ok) return false;
+      if (!d || !d.ok) return null;
       var old = lsGet(CACHE), nv = { companies: d.companies || [], orgs: d.orgs || [], sites: d.sites || [], rsites: d.rsites || [], at: d.updated_at || '' };
       var s = JSON.stringify(nv); if (old !== s) { lsSet(CACHE, s); return true; } return false;
     });
@@ -656,15 +672,19 @@
   var started = false;
   function start() {
     if (started) return; started = true;
-    setTimeout(function () {
-      refresh().then(function (ch) {
+    var tries = 0, ok = false;
+    function attempt() {
+      if (ok) return; tries++;
+      refresh().then(function (ch) { if (ch === null) throw new Error('not ready'); ok = true;
         if (!ch || !document.body) return;
         var n = document.createElement('div');
         n.setAttribute('style', 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:9500;background:#0B1F8A;color:#fff;padding:9px 16px;border-radius:999px;font:600 13px "Pretendard Variable","Malgun Gothic",sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3)');
         n.innerHTML = '🏢 회사 · 조직 · 사업장 기준정보가 바뀌었습니다 <button style="margin-left:8px;border:0;border-radius:999px;padding:3px 10px;font-weight:700;cursor:pointer" onclick="location.reload()">새로고침</button>';
         document.body.appendChild(n); setTimeout(function () { n.remove(); }, 15000);
-      }).catch(function () { });
-    }, 1200);
+      }).catch(function () { if (tries < 6) setTimeout(attempt, tries * 10000); });   // 아직 로그인 전이면 잠시 뒤 다시
+    }
+    setTimeout(attempt, 1200);
+    try { root.addEventListener('app-access', function () { if (!ok) setTimeout(attempt, 300); }); } catch (e) { }
   }
   if (typeof document !== 'undefined') start();
 

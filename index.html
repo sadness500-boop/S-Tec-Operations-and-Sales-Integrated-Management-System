@@ -527,7 +527,7 @@ table.t.acc .pill{white-space:normal;font-size:10.5px;padding:3px 6px;line-heigh
    ===================================================================== */
 (function(){
 'use strict';
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.12.1';
 const APP_DATE = '2026-11-19';
 const CREATOR = 'Rat Rae Choi';
 const WEB_URL = 'https://sadness500-boop.github.io/S-Tec-Operations-and-Sales-Integrated-Management-System/';
@@ -1163,7 +1163,7 @@ async function checkVersion(){
 const ADM = { tab:'users', users:[], access:[], q:'', st:'', logs:[], logUser:'', devUser:'', progs:[] };
 function closeAdmin(){ $('adm').classList.add('hidden'); $('adm').innerHTML = ''; if(PROFILE) document.body.classList.remove('locked'); if(MW.ready && MW.playing){ try{ mwVid().play().catch(() => {}); }catch(e){} } }
 function admErr(e){ toast('처리하지 못했습니다: ' + (e && e.message || e)); }
-const TABS = [['users','👥 사용자'],['invite','👤 사전 등록 · 체험'],['access','🔐 프로그램별 권한'],['orgs','🏢 회사·조직'],['roster','👥 인원명부'],['devices','📱 기기'],['logs','📜 접속기록'],['alogs','🧾 관리 작업 기록'],['settings','⚙️ 전체 설정'],['master','📂 기준정보'],['programs','🧩 프로그램 등록']];
+const TABS = [['users','👥 사용자'],['invite','👤 사전 등록 · 체험'],['access','🔐 프로그램별 권한'],['orgs','🏢 회사·조직'],['roster','👥 인원명부'],['devices','📱 기기'],['logs','📜 접속기록'],['alogs','🧾 관리 작업 기록'],['settings','⚙️ 전체 설정'],['master','📂 기준정보'],['programs','🧩 프로그램 등록'],['diag','🩺 점검']];
 function consoleTabs(){
   if(isAdmin()) return TABS.filter(t => t[0] !== 'orgs' || ORG_SERVER);
   const ok = {users:true, invite:mperm('approve'), access:mperm('apps'), orgs:mperm('create_sub') || mperm('create_company') || mperm('import'), devices:mperm('device'), logs:mperm('logs'), roster:true};
@@ -1890,6 +1890,7 @@ async function admTab(t, reload){
     else if(t === 'master') await admMaster();
     else if(t === 'orgs') await admOrgs();
     else if(t === 'roster') await admRoster();
+    else if(t === 'diag') await admDiag();
     else if(t === 'invite') await admInvite();
   }catch(e){ body.innerHTML = `<div class="note warn">불러오지 못했습니다: ${E(e && e.message || e)}</div>`; }
 }
@@ -2331,6 +2332,30 @@ async function rsOrgExtra(){
   (ADM.rsites.sites || []).forEach(s => (ex[s.ou] = ex[s.ou] || []).push(s));
   Object.entries(ADM.rsites.orgs || {}).forEach(([id, n]) => orgChain(id).forEach(c => cnt[c] = (cnt[c] || 0) + n));
   return {ex, cnt};
+}
+/* v1.12.1 🩺 점검 — 연동 상태 한눈에 + 이 기기에서 난 오류 기록(15개 프로그램 공통 안정화 가드 stec_err_log) */
+async function admDiag(){
+  const body = $('admBody'); const row = (ok, t, d) => `<tr><td style="width:28px;text-align:center">${ok === true ? '✅' : ok === false ? '⛔' : '⚠️'}</td><td><b>${E(t)}</b></td><td class="wrap">${d}</td></tr>`;
+  body.innerHTML = '<p class="hint">점검 중…</p>';
+  const R = [];
+  try { const r = await SB.rpc('master_get'); const d = r.data || {}; R.push(row(!r.error && d.ok, '기준정보 서버 (master_get)', r.error ? E(r.error.message) : `회사 ${(d.companies||[]).length} · 조직 ${(d.orgs||[]).length} · 사업장 ${(d.sites||[]).length} · <b>명부 사업장 ${(d.rsites||[]).length}</b>`)); } catch(e){ R.push(row(false, '기준정보 서버', E(e.message||e))); }
+  try { const r = await SB.rpc('roster_get', {p_app: 'stim'}); const d = r.data || {}; const n = (d.rows||[]).length;
+    R.push(row(r.error ? false : n ? true : null, '👥 인원명부 (roster_get)', r.error ? (fnMissing(r.error) ? 'server/supabase_roster.sql 실행 필요' : E(r.error.message)) : n ? `${n}명 · ${(d.meta||[]).map(m => E(m.org + ' ' + String(m.updated_at||'').slice(0,10))).join(', ')}` : '아직 올린 명부가 없습니다 — 「👥 인원명부」에서 사원명부 엑셀을 올리세요')); } catch(e){ R.push(row(false, '인원명부', E(e.message||e))); }
+  try { const r = await SB.rpc('scope_site_list'); const L = Array.isArray(r.data) ? r.data : []; R.push(row(!r.error, '관리범위 사업장 (scope_site_list)', r.error ? E(r.error.message) : `근태관리 사업장 ${L.filter(x => !x.roster).length}곳 · 명부에만 있는 사업장 ${L.filter(x => x.roster).length}곳`)); } catch(e){}
+  try { const M = window.StecMaster; R.push(row(!!(M && M.roster && M.rosterBySite), '공통 모듈 (stec-master.js)', M ? `명부 연동 ${M.roster ? '있음' : '없음'} · 캐시 사업장 ${(M.sites ? M.sites().length : 0)}곳 (이 기기)` : '불러오지 못함')); } catch(e){}
+  let inbox = []; try { inbox = JSON.parse(localStorage.getItem('stec_proposal_inbox') || '[]'); } catch(e){}
+  const bySrc = {}; (Array.isArray(inbox) ? inbox : []).forEach(x => bySrc[x.src] = (bySrc[x.src]||0) + 1);
+  let srv = null; try { const r = await SB.rpc('sync_pull'); const k = (r.data||[]).find(x => x.k === 'stec_proposal_inbox'); srv = k && Array.isArray(k.v) ? k.v.length : 0; } catch(e){}
+  R.push(row(true, '📑 견적 → 제안서 · 업무표준화 연동함', `이 기기 ${inbox.length || 0}건 (용역인력 ${bySrc.stqs||0} · 업무량 ${bySrc.wbe||0} · 단기 ${bySrc.stse||0})${srv != null ? ` · 서버(내 계정) ${srv}건` : ''}`));
+  const logs = (window.StecGuard && StecGuard.log()) || [];
+  body.innerHTML = `<div class="note">15개 프로그램이 서로 주고받는 자료(인원명부 · 사업장 · 견적 연동)가 제대로 연결되는지와, <b>이 기기에서 난 오류 기록</b>을 봅니다. 문제가 있으면 이 화면을 캡처해 주세요.</div>
+    <div class="tbl-wrap"><table class="t"><tbody>${R.join('')}</tbody></table></div>
+    <h3 style="margin:16px 0 8px;font-size:15px">이 기기의 오류 기록 <small style="color:var(--mute);font-weight:400">(최근 50건 · 프로그램이 멈추지 않게 막은 오류)</small></h3>
+    <div class="tools"><button class="mini" id="dgCopy">복사</button><button class="mini rd" id="dgClr">기록 지우기</button></div>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>때</th><th>프로그램</th><th>오류</th><th>횟수</th></tr></thead><tbody>
+    ${logs.map(l => `<tr><td>${E(fmtDT(l.t))}</td><td>${E(l.app)}</td><td class="wrap"><small>${E(l.m)}<br><span style="color:var(--mute)">${E(l.s||'')}</span></small></td><td>${l.n||1}</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--mute)">오류 기록이 없습니다 👍</td></tr>'}</tbody></table></div>`;
+  $('dgClr').onclick = () => { if(window.StecGuard) StecGuard.clear(); admDiag(); };
+  $('dgCopy').onclick = () => { try{ navigator.clipboard.writeText(JSON.stringify(logs, null, 1)); toast('복사했습니다'); }catch(e){} };
 }
 async function admMaster(){
   const M = window.StecMaster;
