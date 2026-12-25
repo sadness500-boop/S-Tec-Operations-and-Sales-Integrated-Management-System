@@ -527,7 +527,7 @@ table.t.acc .pill{white-space:normal;font-size:10.5px;padding:3px 6px;line-heigh
    ===================================================================== */
 (function(){
 'use strict';
-const APP_VERSION = '1.11.7';
+const APP_VERSION = '1.12.0';
 const APP_DATE = '2026-11-19';
 const CREATOR = 'Rat Rae Choi';
 const WEB_URL = 'https://sadness500-boop.github.io/S-Tec-Operations-and-Sales-Integrated-Management-System/';
@@ -1163,10 +1163,10 @@ async function checkVersion(){
 const ADM = { tab:'users', users:[], access:[], q:'', st:'', logs:[], logUser:'', devUser:'', progs:[] };
 function closeAdmin(){ $('adm').classList.add('hidden'); $('adm').innerHTML = ''; if(PROFILE) document.body.classList.remove('locked'); if(MW.ready && MW.playing){ try{ mwVid().play().catch(() => {}); }catch(e){} } }
 function admErr(e){ toast('처리하지 못했습니다: ' + (e && e.message || e)); }
-const TABS = [['users','👥 사용자'],['invite','👤 사전 등록 · 체험'],['access','🔐 프로그램별 권한'],['orgs','🏢 회사·조직'],['devices','📱 기기'],['logs','📜 접속기록'],['alogs','🧾 관리 작업 기록'],['settings','⚙️ 전체 설정'],['master','📂 기준정보'],['programs','🧩 프로그램 등록']];
+const TABS = [['users','👥 사용자'],['invite','👤 사전 등록 · 체험'],['access','🔐 프로그램별 권한'],['orgs','🏢 회사·조직'],['roster','👥 인원명부'],['devices','📱 기기'],['logs','📜 접속기록'],['alogs','🧾 관리 작업 기록'],['settings','⚙️ 전체 설정'],['master','📂 기준정보'],['programs','🧩 프로그램 등록']];
 function consoleTabs(){
   if(isAdmin()) return TABS.filter(t => t[0] !== 'orgs' || ORG_SERVER);
-  const ok = {users:true, invite:mperm('approve'), access:mperm('apps'), orgs:mperm('create_sub') || mperm('create_company') || mperm('import'), devices:mperm('device'), logs:mperm('logs')};
+  const ok = {users:true, invite:mperm('approve'), access:mperm('apps'), orgs:mperm('create_sub') || mperm('create_company') || mperm('import'), devices:mperm('device'), logs:mperm('logs'), roster:true};
   return TABS.filter(t => ok[t[0]]);
 }
 
@@ -1264,7 +1264,7 @@ function mountOrgPerm(el, R, lim, onChange){
       return `<div class="sc-row${dis ? ' dis' : ''}" style="padding-left:${8 + d * 18}px"><span class="sc-nm tg" data-t="${E(o.id)}">${orgCaret(o.id, open)}${E(o.name)}${o.kind ? `<small>${E(o.kind)}</small>` : ''}${!e.own && e.p !== 'none' ? `<small class="inh">${e.p === 'edit' ? '✏️' : '👁'} 위 조직 따름</small>` : ''}</span>
         ${dis ? '' : `<span class="sc-3">${[['', '—'], ['edit', '✏️ 수정'], ['view', '👁 보기']].map(([v, t]) => `<button type="button" data-o="${E(o.id)}" data-v="${v}" class="${(R.get(o.id) || '') === v ? 'on' : ''}">${t}</button>`).join('')}</span>`}</div>`; }).join('') || '<div class="sc-row">조직이 없습니다</div>'}</div>`;
     const l = el.querySelector('.sc-list'); if(l) l.scrollTop = y;
-    el.querySelectorAll('.tg[data-t]').forEach(t => t.onclick = () => { const id = t.dataset.t; if(!orgHasKids(id)) return; open.has(id) ? open.delete(id) : open.add(id); draw(); });
+    el.querySelectorAll('.tg[data-t]').forEach(t => t.onclick = () => { const id = t.dataset.t; if(!orgHasKids(id, RX.ex)) return; open.has(id) ? open.delete(id) : open.add(id); draw(); });
     el.querySelectorAll('.sc-3 button').forEach(b => b.onclick = () => { const v = b.dataset.v; if(v) R.set(b.dataset.o, v); else R.delete(b.dataset.o); draw(); if(onChange) onChange(); });
   };
   draw();
@@ -1395,24 +1395,26 @@ async function admOrgs(){
   const progTx = o => o.programs == null ? '<small style="color:var(--mute)">물려받음</small>' : `<b>${o.programs.length}</b>개`;
   const canNewCo = isAdmin() || mperm('create_company'), canSub = isAdmin() || mperm('create_sub'), canImp = isAdmin() || mperm('import');
   ADM.orgOpen = ADM.orgOpen || new Set();
+  const RX = await rsOrgExtra();
   body.innerHTML = `<div class="note">회사·조직표는 <b>13개 프로그램이 함께</b> 씁니다(가입 화면 · 관리범위 · 근태관리 조직표 · 📂 자료). 처음 목록은 <b>251128 전사 조직도(변경 후)</b>로 만들었고, 개인 이름은 넣지 않았습니다.<br>
       ${own ? '<b>열어 줄 프로그램 · 세부 기능</b>은 제작자만 정합니다. 비워 두면 위 조직 설정을 물려받습니다.' : isAdmin() ? '열어 줄 프로그램 · 세부 기능은 제작자만 정합니다.' : '맡은 조직과 그 아래 조직만 고칠 수 있습니다.'}</div>
     <div class="tools"><input type="search" id="ogQ" placeholder="🔍 조직 이름 찾기" value="${E(ADM.orgQ || '')}">
       ${canNewCo ? '<button class="btn sm gr" id="ogNewCo">＋ 회사</button>' : ''}${canImp ? '<button class="btn sm" id="ogImp">📥 파일로 등록 (엑셀·CSV·PDF)</button><button class="btn sm sec" id="ogTpl">⬇️ 등록 양식</button>' : ''}
       <span style="color:var(--mute);font-size:12.5px">회사 ${ORGS.filter(o => o.kind === '회사').length}개 · 조직 ${ORGS.length}개</span></div>
-    <div class="tbl-wrap"><table class="t"><thead><tr><th>회사 · 조직</th><th>종류</th><th>인원</th><th>가입 목록</th><th>가입 코드</th>${own || isAdmin() ? '<th>열린 프로그램</th>' : ''}<th>조직 관리자</th><th></th></tr></thead><tbody id="ogB"></tbody></table></div>`;
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>회사 · 조직</th><th>종류</th><th>가입</th><th title="👥 인원명부(재직) 기준">명부 인원</th><th>가입 목록</th><th>가입 코드</th>${own || isAdmin() ? '<th>열린 프로그램</th>' : ''}<th>조직 관리자</th><th></th></tr></thead><tbody id="ogB"></tbody></table></div>`;
   const draw = () => {
     const q = (ADM.orgQ || '').trim();
-    const rows = q ? orgFlat(o => o.name.includes(q) || orgPath(o.id).includes(q)) : orgTreeRows(ADM.orgOpen);
-    $('ogB').innerHTML = rows.map(({o, d}) => {
+    const rows = q ? orgFlat(o => o.name.includes(q) || orgPath(o.id).includes(q)) : orgTreeRows(ADM.orgOpen, RX.ex);
+    $('ogB').innerHTML = rows.map(({o, s: st, d}) => {
+      if(st) return `<tr class="rs-site"><td class="wrap"><span style="padding-left:${d * 18}px"><span class="tw nk">·</span>🏭 ${E(st.name)}</span></td><td>사업장</td><td>-</td><td><b>${st.total}</b> <small style="color:var(--mute)">보안 ${st.sec} · 미화 ${st.cln}${st.etc ? ' · 기타 ' + st.etc : ''}</small></td><td colspan="${own || isAdmin() ? 4 : 3}"><small style="color:var(--mute)">👥 인원명부 사업장</small></td></tr>`;
       const mine = isAdmin() || o.mine;
-      return `<tr class="${o.active === false ? 'closed' : ''}"><td class="wrap">${q ? `<span style="padding-left:${d * 16}px">${d ? '└ ' : ''}<b>${E(o.name)}</b></span>` : `<span class="tg" data-t="${E(o.id)}" style="padding-left:${d * 18}px" title="${orgHasKids(o.id) ? '눌러서 아래 단계 보기 / 숨기기' : ''}">${orgCaret(o.id, ADM.orgOpen)}<b>${E(o.name)}</b>${orgKids(o.id).length ? `<small class="kc">${orgKids(o.id).length}</small>` : ''}</span>`}${q ? `<br><small style="color:var(--mute);padding-left:${d * 16}px">${E(orgPath(o.parent))}</small>` : ''}</td>
-        <td>${E(o.kind)}</td><td>${o.members || 0}</td><td>${o.kind === '그룹' ? '-' : o.join_open ? '보임' : '<span class="pill p-mute">숨김</span>'}${o.active === false ? ' <span class="pill p-no">닫힘</span>' : ''}</td>
+      return `<tr class="${o.active === false ? 'closed' : ''}"><td class="wrap">${q ? `<span style="padding-left:${d * 16}px">${d ? '└ ' : ''}<b>${E(o.name)}</b></span>` : `<span class="tg" data-t="${E(o.id)}" style="padding-left:${d * 18}px" title="${orgHasKids(o.id, RX.ex) ? '눌러서 아래 단계 보기 / 숨기기' : ''}">${orgCaret(o.id, ADM.orgOpen, RX.ex)}<b>${E(o.name)}</b>${orgKids(o.id).length ? `<small class="kc">${orgKids(o.id).length}</small>` : ''}</span>`}${q ? `<br><small style="color:var(--mute);padding-left:${d * 16}px">${E(orgPath(o.parent))}</small>` : ''}</td>
+        <td>${E(o.kind)}</td><td>${o.members || 0}</td><td>${RX.cnt[o.id] ? '<b>' + RX.cnt[o.id] + '</b>' : '-'}</td><td>${o.kind === '그룹' ? '-' : o.join_open ? '보임' : '<span class="pill p-mute">숨김</span>'}${o.active === false ? ' <span class="pill p-no">닫힘</span>' : ''}</td>
         <td>${o.join_code ? '🔒 ' + E(o.join_code) : '-'}</td>${own || isAdmin() ? `<td>${progTx(o)}${o.features ? ' <small>· 기능 제한</small>' : ''}</td>` : ''}
         <td class="wrap"><small>${E((mg[o.id] || []).join(', '))}</small></td>
         <td style="white-space:nowrap">${mine && o.kind !== '그룹' && (isAdmin() || !(ORGI.manager.orgs || []).includes(o.id)) ? `<button class="mini" data-e="${E(o.id)}">수정</button>` : ''}
           ${(isAdmin() || (o.mine && canSub)) ? `<button class="mini gr" data-n="${E(o.id)}">＋ 하위</button>` : ''}</td></tr>`;
-    }).join('') || '<tr><td colspan="8">해당하는 조직이 없습니다</td></tr>';
+    }).join('') || '<tr><td colspan="9">해당하는 조직이 없습니다</td></tr>';
     $('ogB').querySelectorAll('.tg[data-t]').forEach(t => t.onclick = () => { const id = t.dataset.t; if(!orgHasKids(id)) return; ADM.orgOpen.has(id) ? ADM.orgOpen.delete(id) : ADM.orgOpen.add(id); draw(); });
     $('ogB').querySelectorAll('button[data-e]').forEach(b => b.onclick = () => editOrg(orgById(b.dataset.e)));
     $('ogB').querySelectorAll('button[data-n]').forEach(b => b.onclick = () => { ADM.orgOpen.add(b.dataset.n); editOrg(null, b.dataset.n); });
@@ -1887,6 +1889,7 @@ async function admTab(t, reload){
     else if(t === 'programs') await admPrograms();
     else if(t === 'master') await admMaster();
     else if(t === 'orgs') await admOrgs();
+    else if(t === 'roster') await admRoster();
     else if(t === 'invite') await admInvite();
   }catch(e){ body.innerHTML = `<div class="note warn">불러오지 못했습니다: ${E(e && e.message || e)}</div>`; }
 }
@@ -2184,6 +2187,151 @@ async function admSettings(){
 
 /* 🧩 프로그램 등록 */
 /* 🏢 기준정보 — 13개 프로그램 공통 회사 · 조직 · 사업장 */
+/* =====================================================================
+   v1.12.0 👥 인원명부 — 인사 시스템 「사원명부」 엑셀을 한 번 올리면 인원명부가 필요한 모든 프로그램이 같이 씀
+   · 엑셀에서 꼭 필요한 칸만 읽음(주민번호 · 주소 · 휴대폰 · 이메일 · 신장 · 몸무게 · 학력 · 군복무 · 추천인은 읽지 않음)
+   · 소속부서(예: 한국제지 온산(미화)) → 사업장(근태관리 사업장 이름)으로 자동 맞춤, 화면에서 고칠 수 있음
+   · 올린 지사(조직)의 예전 명부는 새 명부로 통째로 바뀜 — 서버 roster_put
+   ===================================================================== */
+const RS_COLS = { emp_no:['사번'], name:['성명'], hq:['본부'], branch:['상위부서'], dept:['소속부서'], dept_code:['부서코드'], pos:['직위'], grade:['직급'],
+  duty:['직책'], emp_kind:['직원구분'], job_group:['직군'], job_kind:['직종'], job:['직무'], pay_type:['급여유형'], hire:['입사일'], group_hire:['그룹입사일'],
+  status:['재직상태'], probation:['수습여부'], probation_end:['수습일자'], leave:['퇴사일'], contract_from:['계약시작일'], contract_to:['계약종료일'],
+  gender:['성별'], birth:['생년월일'], work_type:['근무유형'], company:['근무지','회사'] };
+const RS_MAPKEY = 'stim_roster_sitemap';
+const rsNorm = s => String(s ?? '').toLowerCase().replace(/주식회사|\(주\)|㈜/g, '').replace(/\bcj/g, '씨제이').replace(/tcc/g, '티씨씨').replace(/ncs/g, '엔시에스').replace(/엠피/g, '앤피').replace(/[\s()（）·.,&\-]/g, '');
+const rsJobTag = /\s*\((?:보안|미화|주차|영선|시설|안내|조리|경비|청소|보안\(일반\)|미화\(일반\)|\d{2,4}년|단기)\)\s*$/;
+function rsBase(dept){ let d = String(dept || '').trim(), p; do { p = d; d = d.replace(rsJobTag, '').trim(); } while(d !== p); return d.replace(/^주식회사\s*|\s*주식회사$/g, '').trim(); }
+function rsCommon(a, b){ let t = 0; for(let k = 0; k < 4; k++){ const L = rsLcs1(a, b); if(L.n < 2) break; t += L.n; a = a.slice(0, L.i) + '\u0001' + a.slice(L.i + L.n); b = b.slice(0, L.j) + '\u0002' + b.slice(L.j + L.n); } return t; }
+function rsLcs1(a, b){ let best = {n: 0, i: 0, j: 0}; const m = a.length, n = b.length; let prev = new Array(n + 1).fill(0);
+  for(let i = 1; i <= m; i++){ const cur = new Array(n + 1).fill(0); for(let j = 1; j <= n; j++){ if(a[i - 1] === b[j - 1]){ cur[j] = prev[j - 1] + 1; if(cur[j] > best.n) best = {n: cur[j], i: i - cur[j], j: j - cur[j]}; } } prev = cur; } return best; }
+function rsLcs(a, b){ let best = 0; const m = a.length, n = b.length; if(!m || !n) return 0; let prev = new Array(n + 1).fill(0);
+  for(let i = 1; i <= m; i++){ const cur = new Array(n + 1).fill(0); for(let j = 1; j <= n; j++){ if(a[i - 1] === b[j - 1]){ cur[j] = prev[j - 1] + 1; if(cur[j] > best) best = cur[j]; } } prev = cur; } return best; }
+/* 소속부서 → 사업장 이름 고르기 (cands: [{name}]) */
+function rsMatch(dept, cands){
+  const b = rsNorm(rsBase(dept)); if(!b) return '';
+  let best = null, bs = 0, bl = 0;
+  cands.forEach(c => { const n = rsNorm(c.name); if(!n) return; let s = 0, l = 0;
+    if(n === b) s = 2; else if(n.startsWith(b) || b.startsWith(n)) { s = 1.2 + (/본사/.test(c.name) ? .05 : 0) - Math.abs(n.length - b.length) / 100; l = Math.min(n.length, b.length); }
+    else if(n.includes(b) || b.includes(n)) { s = 1; l = Math.min(n.length, b.length); }
+    else { const g = x => x.replace(/대학교|공장|아파트|센터|병원|본사|빌딩|사택/g, ''), b2 = g(b), n2 = g(n); l = rsCommon(b2, n2); if(l >= 3 && b2 && n2) s = l / Math.min(b2.length, n2.length); if(s < .7) s = 0; }
+    if(s > bs || (s === bs && s && l > bl)){ best = c; bs = s; bl = l; } });
+  return best ? best.name : rsBase(dept);
+}
+function rsDate(v){ if(v == null || v === '') return ''; if(v instanceof Date) return isNaN(v) ? '' : new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  if(typeof v === 'number' && v > 20000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + v * 864e5).toISOString().slice(0, 10);
+  const m = String(v).trim().match(/^(\d{4})[-./년\s]*(\d{1,2})[-./월\s]*(\d{1,2})/); return m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : ''; }
+function rsCell(c){ const v = c && c.value; if(v == null) return ''; if(v instanceof Date) return v; if(typeof v === 'object'){ if(v.richText) return v.richText.map(t => t.text).join(''); if('result' in v) return v.result ?? ''; if(v.text) return v.text; return ''; } return v; }
+/* 엑셀 → 사람 목록 (필요한 칸만) */
+async function rsRead(file){
+  await loadScript('vendor/exceljs.min.js'); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+  for(const ws of wb.worksheets){
+    let hr = 0, map = null;
+    for(let r = 1; r <= Math.min(ws.rowCount, 15); r++){ const row = ws.getRow(r), h = {}; row.eachCell({includeEmpty:false}, (c, i) => { const t = String(rsCell(c)).replace(/\s/g, ''); if(t) h[t] = i; });
+      if(h['성명'] && (h['소속부서'] || h['부서'])){ hr = r; map = {}; Object.entries(RS_COLS).forEach(([k, ns]) => { for(const n of ns){ if(h[n]){ map[k] = h[n]; break; } } }); if(!map.dept && h['부서']) map.dept = h['부서']; break; } }
+    if(!map) continue;
+    const out = [];
+    for(let r = hr + 1; r <= ws.rowCount; r++){ const row = ws.getRow(r); const o = {};
+      Object.entries(map).forEach(([k, i]) => { let v = rsCell(row.getCell(i)); if(['hire','group_hire','probation_end','leave','contract_from','contract_to','birth'].includes(k)) v = rsDate(v); else v = String(v ?? '').trim(); o[k] = v; });
+      if(!o.name) continue; o.company = String(o.company || '').replace(/\(주\)|㈜|주식회사/g, '').trim(); out.push(o); }
+    return {sheet: ws.name, rows: out, cols: Object.keys(map)};
+  }
+  throw new Error('「성명」 · 「소속부서」 칸이 있는 사원명부 시트를 찾지 못했습니다');
+}
+async function rsServer(){
+  const r = await SB.rpc('roster_get', {p_app: 'stim'}); if(r.error) throw r.error; return r.data || {rows: [], meta: []};
+}
+async function admRoster(){
+  const body = $('admBody');
+  let D = null, err = '';
+  try{ D = await rsServer(); ADM.roster = D; }catch(e){ err = fnMissing(e) ? 'sql' : (e.message || String(e)); D = {rows: [], meta: []}; }
+  if(!ORGS.length){ try{ await loadOrgs(); }catch(e){} }
+  const rows = D.rows || [], live = rows.filter(r => !/퇴사/.test(r.status || '') && !(r.leave && r.leave < todayKST()));
+  const bySite = {}; live.forEach(r => { const k = r.ou_id + '|' + (r.site || ''); const s = bySite[k] = bySite[k] || {org: r.org, site: r.site, n: 0, sec: 0, cln: 0, m: 0, f: 0, depts: new Set()};
+    s.n++; if(/보안|경비|SE/.test(r.duty + r.job) || /경비/.test(r.job_kind)) s.sec++; else if(/미화|청소/.test(r.duty + r.job)) s.cln++; if(r.gender === '남') s.m++; if(r.gender === '여') s.f++; s.depts.add(r.dept); });
+  const sl = Object.values(bySite).sort((a, b) => (a.org + a.site).localeCompare(b.org + b.site, 'ko'));
+  body.innerHTML = `<div class="note">인사 시스템의 <b>「사원명부」 엑셀</b>을 여기에 한 번 올리면 <b>인원명부가 필요한 모든 프로그램</b>(근태관리 · 안전보건 · 손익관리 · 출입관리 · Complaint · 법률 대응 · 성과 관리 · 사업장 지도 등)이 같은 명부를 씁니다.
+      소속부서는 사업장으로 자동으로 맞추고, <b>사업장별 인원(보안·미화·남·여)</b>은 「🏢 회사·조직」 조직현황과 모든 프로그램 사업장 목록에 반영됩니다.<br>
+      <b>🔒 개인정보</b>: 주민번호 · 주소 · 휴대폰 · 이메일 · 신장 · 몸무게 · 학력 · 군복무 · 추천인 칸은 <b>읽지도 저장하지도 않습니다.</b> 각 프로그램에서는 그 사람의 관리범위(조직별 수정/보기) 안의 인원만 보입니다.</div>
+    ${err === 'sql' ? '<div class="note warn">서버 준비가 필요합니다 — Supabase에서 server/supabase_roster.sql 을 실행하세요.</div>' : err ? `<div class="note warn">명부를 읽지 못했습니다: ${E(err)}</div>` : ''}
+    <div class="tools"><button class="btn" id="rsUp" style="width:auto">📤 사원명부 엑셀 올리기</button><input type="file" id="rsFile" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <span style="color:var(--mute);font-size:12.5px">재직 ${live.length}명 · 사업장 ${sl.filter(s => s.site).length}곳</span></div>
+    <h3 style="margin:16px 0 8px;font-size:15px">올린 명부 (조직별)</h3>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>조직</th><th>인원</th><th>파일</th><th>올린 사람</th><th>올린 때</th><th></th></tr></thead><tbody>
+      ${(D.meta || []).map(m => `<tr><td><b>${E(orgPath(m.ou_id) || m.org)}</b></td><td>${m.rows}명</td><td class="wrap"><small>${E(m.file)}</small></td><td>${E(m.by)}</td><td>${E(fmtDT(m.updated_at))}</td><td><button class="mini rd" data-rc="${E(m.ou_id)}">지우기</button></td></tr>`).join('') || '<tr><td colspan="6" style="color:var(--mute)">아직 올린 명부가 없습니다</td></tr>'}</tbody></table></div>
+    <h3 style="margin:16px 0 8px;font-size:15px">사업장별 인원 <small style="color:var(--mute);font-weight:400">(조직현황 · 모든 프로그램 사업장 목록에 반영)</small></h3>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>조직</th><th>사업장</th><th>인원</th><th>보안</th><th>미화</th><th>기타</th><th>남</th><th>여</th><th>명부의 소속부서</th></tr></thead><tbody>
+      ${sl.map(s => `<tr><td>${E(s.org)}</td><td><b>${s.site ? E(s.site) : '<span style="color:var(--mute)">(지사 사무)</span>'}</b></td><td>${s.n}</td><td>${s.sec}</td><td>${s.cln}</td><td>${s.n - s.sec - s.cln}</td><td>${s.m}</td><td>${s.f}</td><td class="wrap"><small>${E([...s.depts].join(', '))}</small></td></tr>`).join('') || '<tr><td colspan="9" style="color:var(--mute)">-</td></tr>'}</tbody></table></div>
+    <h3 style="margin:16px 0 8px;font-size:15px">인원 찾기</h3>
+    <div class="tools"><input type="search" id="rsQ" placeholder="🔍 성명 · 사번 · 사업장 · 직책" style="max-width:320px"></div><div id="rsL"></div>`;
+  const drawL = () => { const q = ($('rsQ').value || '').trim(); const L = q ? rows.filter(r => [r.name, r.emp_no, r.site, r.dept, r.duty].some(v => String(v || '').includes(q))) : [];
+    $('rsL').innerHTML = q ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>사번</th><th>성명</th><th>조직</th><th>사업장</th><th>소속부서</th><th>직책</th><th>직종</th><th>근무유형</th><th>입사일</th><th>재직</th></tr></thead><tbody>${L.slice(0, 200).map(r => `<tr><td>${E(r.emp_no)}</td><td><b>${E(r.name)}</b></td><td>${E(r.org)}</td><td>${E(r.site)}</td><td><small>${E(r.dept)}</small></td><td>${E(r.duty)}</td><td>${E(r.job_kind)}</td><td>${E(r.work_type)}</td><td>${E(r.hire || '')}</td><td>${E(r.status)}</td></tr>`).join('') || '<tr><td colspan="10">없습니다</td></tr>'}</tbody></table></div>${L.length > 200 ? `<p class="hint">… 외 ${L.length - 200}명</p>` : ''}` : ''; };
+  $('rsQ').oninput = drawL;
+  $('rsUp').onclick = () => $('rsFile').click();
+  $('rsFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if(f) rsPreview(f, rows); };
+  body.querySelectorAll('[data-rc]').forEach(b => b.onclick = async () => { const o = orgById(b.dataset.rc); if(!confirm(`「${o ? o.name : b.dataset.rc}」 인원명부를 지울까요? 각 프로그램에서도 이 조직 명부가 사라집니다.`)) return;
+    const {error} = await SB.rpc('roster_clear', {p_ou: b.dataset.rc}); if(error){ admErr(error); return; } toast('지웠습니다'); rsBust(); admRoster(); });
+}
+function rsBust(){ ADM.rsites = null; SCOPE_SITES = null; try{ window.StecMaster && StecMaster.refresh && StecMaster.refresh(); }catch(e){} }
+/* 회사 · 지사 찾기 */
+function rsCompany(name){ const n = rsNorm(name); return ORGS.find(o => o.kind === '회사' && (rsNorm(o.name) === n || n.includes(rsNorm(o.name)))) || null; }
+function rsOrgUnder(name, coId){ const n = rsNorm(name); if(!n) return null; return ORGS.find(o => rsNorm(o.name) === n && (!coId || orgChain(o.id).includes(coId))) || null; }
+async function rsPreview(file, cur){
+  let R; try{ R = await rsRead(file); }catch(e){ toast('읽지 못했습니다: ' + (e.message || e)); return; }
+  const sites = await loadScopeSites(); const cands = (Array.isArray(sites) ? sites : []).filter(s => !s.roster);
+  let saved = {}; try{ saved = JSON.parse(localStorage.getItem(RS_MAPKEY) || '{}'); }catch(e){}
+  (cur || []).forEach(r => { if(r.dept && !(r.dept in saved)) saved[r.dept] = r.site; });
+  const coDef = rsCompany((R.rows.find(r => r.company) || {}).company || '') || ORGS.find(o => o.kind === '회사' && /에스텍베스트/.test(o.name));
+  // 사람마다 조직(지사) · 사업장
+  const depts = {}; const bad = [];
+  R.rows.forEach(p => { const co = rsCompany(p.company) || coDef; let ou = rsOrgUnder(p.branch, co && co.id), site = null;
+    const asOrg = rsOrgUnder(p.dept, co && co.id); if(asOrg){ ou = asOrg; site = ''; }   // 소속부서가 지사 자체(지사장 · 사무)
+    if(!ou && co){ const hq = rsOrgUnder(p.hq, co.id); if(hq) ou = hq; }
+    p._ou = ou ? ou.id : ''; p._co = co ? co.name : (p.company || '');
+    if(!p._ou){ bad.push(p); return; }
+    const k = p.dept; const d = depts[k] = depts[k] || {dept: k, code: p.dept_code, ou: p._ou, n: 0, site: site != null ? site : (k in saved ? saved[k] : rsMatch(k, cands.filter(c => !c.org || c.org === p._ou).length ? cands.filter(c => !c.org || c.org === p._ou) : cands)), fixed: site === ''};
+    d.n++; });
+  const DL = Object.values(depts).sort((a, b) => (a.ou + a.dept).localeCompare(b.ou + b.dept, 'ko'));
+  const ous = [...new Set(DL.map(d => d.ou))];
+  const nameSet = new Set(cands.map(c => rsNorm(c.name)));
+  const prevBy = {}; (cur || []).forEach(r => { prevBy[r.ou_id] = (prevBy[r.ou_id] || 0) + 1; });
+  pop(`<h3>📤 사원명부 올리기 — ${E(file.name)}</h3>
+    <div class="note">시트 「${E(R.sheet)}」 · <b>${R.rows.length}명</b> 읽음 · 읽은 칸 ${R.cols.length}개(개인 민감정보 칸은 읽지 않음)<br>
+      바뀌는 조직: ${ous.map(id => `<b>${E(orgPath(id))}</b> (지금 ${prevBy[id] || 0}명 → ${R.rows.filter(p => p._ou === id).length}명)`).join(' · ') || '-'}</div>
+    ${bad.length ? `<div class="note warn">⚠ 조직을 찾지 못한 ${bad.length}명은 올리지 않습니다: ${E(bad.slice(0, 8).map(p => p.name + '(' + (p.branch || '-') + '/' + (p.dept || '-') + ')').join(', '))}${bad.length > 8 ? ' …' : ''}<br>「🏢 회사·조직」에 그 지사를 만들거나 엑셀의 상위부서 이름을 조직 이름과 같게 해 주세요.</div>` : ''}
+    <p class="hint">소속부서마다 <b>사업장</b>을 확인하세요. 근태관리에 있는 사업장 이름과 같게 하면 그 사업장으로 들어가고, 새 이름이면 새 사업장으로 반영됩니다. <span style="color:#1B5E20">●</span> 근태관리 사업장과 같음 · <span style="color:#B26A00">●</span> 새 사업장</p>
+    <datalist id="rsDl">${cands.map(c => `<option value="${E(c.name)}">`).join('')}</datalist>
+    <div class="tbl-wrap" style="max-height:46vh"><table class="t"><thead><tr><th>조직</th><th>명부의 소속부서</th><th>인원</th><th>→ 사업장</th></tr></thead><tbody>
+      ${DL.map((d, i) => `<tr><td>${E((orgById(d.ou) || {}).name || d.ou)}</td><td class="wrap">${E(d.dept)}<br><small style="color:var(--mute)">${E(d.code || '')}</small></td><td>${d.n}</td>
+        <td>${d.fixed ? '<span style="color:var(--mute)">(지사 사무 인원)</span>' : `<span class="rsDot" data-i="${i}">●</span> <input list="rsDl" data-si="${i}" value="${E(d.site)}" style="min-width:220px">`}</td></tr>`).join('')}</tbody></table></div>
+    <p id="rsMsg" style="color:#B3261E;font-size:13px"></p>
+    <div class="p-row"><button class="btn sec" id="rsX">취소</button><button class="btn" id="rsGo">서버에 저장 (${R.rows.length - bad.length}명)</button></div>`, true);
+  const dot = i => { const el = document.querySelector(`.rsDot[data-i="${i}"]`); if(el) el.style.color = nameSet.has(rsNorm(DL[i].site)) ? '#1B5E20' : '#B26A00'; };
+  DL.forEach((d, i) => dot(i));
+  document.querySelectorAll('#popBox input[data-si]').forEach(inp => inp.oninput = () => { const i = +inp.dataset.si; DL[i].site = inp.value.trim(); dot(i); });
+  $('rsX').onclick = closePop;
+  $('rsGo').onclick = async () => {
+    if(DL.some(d => !d.fixed && !d.site)){ $('rsMsg').textContent = '사업장 이름이 빈 소속부서가 있습니다'; return; }
+    const map = {}; DL.forEach(d => map[d.dept] = d.fixed ? '' : d.site);
+    const out = R.rows.filter(p => p._ou).map(p => ({ou_id: p._ou, company: p._co, branch: p.branch || '', dept: p.dept || '', dept_code: p.dept_code || '', site: map[p.dept] || '',
+      emp_no: p.emp_no || '', name: p.name, pos: p.pos || '', grade: p.grade || '', duty: p.duty || '', emp_kind: p.emp_kind || '', job_group: p.job_group || '', job_kind: p.job_kind || '', job: p.job || '',
+      pay_type: p.pay_type || '', hire: p.hire || '', group_hire: p.group_hire || '', status: p.status || '', probation: p.probation || '', probation_end: p.probation_end || '', leave: p.leave || '',
+      contract_from: p.contract_from || '', contract_to: p.contract_to || '', gender: p.gender || '', birth: p.birth || '', work_type: p.work_type || ''}));
+    if(!confirm(`${ous.map(id => (orgById(id) || {}).name).join(', ')} 인원명부를 이 파일(${out.length}명)로 바꿀까요?\n예전 명부는 새 명부로 대체됩니다.`)) return;
+    $('rsGo').disabled = true; $('rsMsg').textContent = '저장 중…';
+    const {data, error} = await SB.rpc('roster_put', {p_ous: ous, p_rows: out, p_file: file.name, p_note: ''});
+    if(error){ $('rsGo').disabled = false; $('rsMsg').textContent = error.message; return; }
+    try{ const sv = JSON.parse(localStorage.getItem(RS_MAPKEY) || '{}'); Object.assign(sv, map); localStorage.setItem(RS_MAPKEY, JSON.stringify(sv)); }catch(e){}
+    closePop(); toast(`인원명부 ${data && data.count || out.length}명을 저장했습니다 — 모든 프로그램에 반영됩니다`); rsBust(); admTab('roster', true);
+  };
+}
+/* 조직현황(🏢 회사·조직)에 붙일 명부 사업장 {조직id: [{name, n}]} · 조직별 인원 */
+async function rsOrgExtra(){
+  if(!ADM.rsites){ try{ const r = await SB.rpc('roster_sites'); ADM.rsites = r.error ? {sites: [], orgs: {}} : (r.data || {sites: [], orgs: {}}); }catch(e){ ADM.rsites = {sites: [], orgs: {}}; } }
+  const ex = {}, cnt = {};
+  (ADM.rsites.sites || []).forEach(s => (ex[s.ou] = ex[s.ou] || []).push(s));
+  Object.entries(ADM.rsites.orgs || {}).forEach(([id, n]) => orgChain(id).forEach(c => cnt[c] = (cnt[c] || 0) + n));
+  return {ex, cnt};
+}
 async function admMaster(){
   const M = window.StecMaster;
   if(!M){ $('admBody').innerHTML = '<div class="note warn">기준정보 도구(vendor/stec-master.js)를 불러오지 못했습니다.</div>'; return; }

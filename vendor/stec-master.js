@@ -130,7 +130,7 @@
   /* ---------------- 캐시 · 서버 ---------------- */
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
-  function cache() { try { return JSON.parse(lsGet(CACHE) || 'null') || { companies: [], orgs: [], sites: [], at: '' }; } catch (e) { return { companies: [], orgs: [], sites: [], at: '' }; } }
+  function cache() { var c; try { c = JSON.parse(lsGet(CACHE) || 'null'); } catch (e) { } c = c || { companies: [], orgs: [], sites: [], at: '' }; if (!c.rsites) c.rsites = []; return c; }
   function token() { try { var s = JSON.parse(lsGet('stec_auth_session') || 'null'); return s && (s.access_token || (s.currentSession && s.currentSession.access_token)); } catch (e) { return null; } }
   function rpc(fn, body) {
     var t = token(); if (!t || !root.fetch) return Promise.reject(new Error('로그인이 필요합니다'));
@@ -140,7 +140,7 @@
   function refresh() {
     return rpc('master_get').then(function (d) {
       if (!d || !d.ok) return false;
-      var old = lsGet(CACHE), nv = { companies: d.companies || [], orgs: d.orgs || [], sites: d.sites || [], at: d.updated_at || '' };
+      var old = lsGet(CACHE), nv = { companies: d.companies || [], orgs: d.orgs || [], sites: d.sites || [], rsites: d.rsites || [], at: d.updated_at || '' };
       var s = JSON.stringify(nv); if (old !== s) { lsSet(CACHE, s); return true; } return false;
     });
   }
@@ -155,7 +155,28 @@
   function orgKey(o) { if (o.key) return String(o.key).trim(); return String(o.name || '').replace(/(지역본부|본부|지사|지점|사업소|영업소|센터)$/, '').trim() || o.name; }
   function orgs() { return cache().orgs.filter(function (o) { return o && o.name; }); }
   function companies() { return cache().companies.filter(function (o) { return o && o.name; }); }
-  function sites() { return cache().sites.filter(function (o) { return o && o.name; }); }
+  // 기준정보 사업장 + 👥 인원명부 사업장(rsites, 같은 이름이 없을 때만 — 인원수는 같은 이름 사업장에 채움)
+  function sites() {
+    var c = cache(), L = c.sites.filter(function (o) { return o && o.name; }).map(function (o) { return o; });
+    (c.rsites || []).forEach(function (r) { if (!r || !r.name) return; var ex = null; for (var i = 0; i < L.length; i++) if (norm(L[i].name) === norm(r.name)) { ex = L[i]; break; }
+      var o = { name: r.name, org: r.org || '', company: r.company || '', total: r.total, m: r.m, f: r.f, sec: r.sec, cln: r.cln, etc: r.etc, work: r.work || '', alias: r.alias || [], _roster: true };
+      if (ex) { ['total', 'm', 'f', 'sec', 'cln', 'etc'].forEach(function (k) { ex[k] = o[k]; }); ex.alias = o.alias; ex._roster = true; if (!ex.work) ex.work = o.work; } else L.push(o); });
+    return L;
+  }
+  function rsites() { return (cache().rsites || []).filter(function (o) { return o && o.name; }); }
+  // 사업장 이름 비슷한지 (명부의 소속부서 · 사업장 이름 ↔ 프로그램 사업장 이름)
+  var JOBTAG = /\s*\((?:보안|미화|주차|영선|시설|안내|조리|경비|청소|보안\(일반\)|미화\(일반\)|\d{2,4}년|단기)\)\s*$/;
+  function nameKey(v) { var d = String(v == null ? '' : v).trim(), p; do { p = d; d = d.replace(JOBTAG, '').trim(); } while (d !== p);
+    return norm(d).replace(/^cj/, '씨제이').replace(/tcc/g, '티씨씨').replace(/ncs/g, '엔시에스').replace(/엠피/g, '앤피'); }
+  function lcs(a, b) { var best = 0, prev = [], i, j; for (j = 0; j <= b.length; j++) prev[j] = 0; for (i = 1; i <= a.length; i++) { var cur = [0]; for (j = 1; j <= b.length; j++) { cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : 0; if (cur[j] > best) best = cur[j]; } prev = cur; } return best; }
+  function lcs1(a, b) { var best = { n: 0, i: 0, j: 0 }, prev = [], i, j; for (j = 0; j <= b.length; j++) prev[j] = 0; for (i = 1; i <= a.length; i++) { var cur = [0]; for (j = 1; j <= b.length; j++) { cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : 0; if (cur[j] > best.n) best = { n: cur[j], i: i - cur[j], j: j - cur[j] }; } prev = cur; } return best; }
+  function common(a, b) { var t = 0; for (var k = 0; k < 4; k++) { var L = lcs1(a, b); if (L.n < 2) break; t += L.n; a = a.slice(0, L.i) + '\u0001' + a.slice(L.i + L.n); b = b.slice(0, L.j) + '\u0002' + b.slice(L.j + L.n); } return t; }
+  function siteScore(a, b) { a = nameKey(a); b = nameKey(b); if (!a || !b) return 0; if (a === b) return 2; if (a.indexOf(b) === 0 || b.indexOf(a) === 0) return 1.2 - Math.abs(a.length - b.length) / 100; if (a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return 1;
+    var g = function (x) { return x.replace(/대학교|공장|아파트|센터|병원|본사|빌딩|사택/g, ''); }, a2 = g(a), b2 = g(b); if (!a2 || !b2) return 0; var l = common(a2, b2); var s = l >= 3 ? l / Math.min(a2.length, b2.length) : 0; return s >= .7 ? s : 0; }
+  // list 에서 name(또는 별칭들)과 가장 비슷한 항목
+  function findSite(list, name, alias, key) { var best = null, bs = 0; key = key || 'name';
+    (list || []).forEach(function (x) { if (!x) return; var nm = x[key]; [name].concat(alias || []).forEach(function (n) { var s = siteScore(nm, n); if (s > bs) { bs = s; best = x; } }); });
+    return best; }
   function orgOf(nameOrKey) { var n = norm(nameOrKey); var L = orgs(); for (var i = 0; i < L.length; i++) if (norm(L[i].name) === n || norm(orgKey(L[i])) === n) return L[i]; return null; }
   function siteBranch(s) { var o = orgOf(s.org); return o ? orgKey(o) : (s.org ? String(s.org).replace(/(지사|지점)$/, '') : ''); }
   var colorMap = {};
@@ -187,11 +208,47 @@
       var o = { br: siteBranch(m), name: m.name, since: m.since || '', addr: m.addr || '', type: m.type || '', work: m.work || '', shift: m.shift || '', total: num(m.total, 0), m: num(m.m, 0), f: num(m.f, 0), sec: num(m.sec, 0), cln: num(m.cln, 0), etc: num(m.etc, 0), note: m.note || '', mgr: m.mgr || '', pos: m.pos || '', mtel: m.mtel || '', stel: m.stel || '', lat: num(m.lat), lng: num(m.lng), company: m.company || ((orgOf(m.org) || {}).company) || '', to: num(m.to) };
       if (mapFn) o = mapFn(o, m) || o;
       var ex = null; for (var i = 0; i < arr.length; i++) if (arr[i] && norm(arr[i].name) === norm(m.name)) { ex = arr[i]; break; }
-      if (ex) { Object.keys(o).forEach(function (f) { var v = o[f]; if (v !== '' && v != null && !(typeof v === 'number' && v === 0 && !(f in m))) ex[f] = v; }); }
+      if (!ex && m._roster) ex = findSite(arr.filter(function (x) { return x && (!o.br || !x.br || x.br === o.br); }), m.name, m.alias);
+      if (ex && m._roster && norm(ex.name) !== norm(m.name)) { ['total', 'm', 'f', 'sec', 'cln', 'etc'].forEach(function (f) { if (m[f] != null) ex[f] = num(m[f], 0); }); ex._roster = true; }
+      else if (ex) { Object.keys(o).forEach(function (f) { var v = o[f]; if (v !== '' && v != null && !(typeof v === 'number' && v === 0 && !(f in m))) ex[f] = v; }); if (m._roster) ex._roster = true; }
       else { o.id = ++maxId; o._master = true; if (o.lat == null) delete o.lat; if (o.lng == null) delete o.lng; arr.push(o); }
     });
     return arr;
   }
+  /* ---------------- 👥 인원명부 (통합관리 콘솔에서 올린 사원명부) ----------------
+     StecMaster.roster('stsh').then(function(r){ r.rows … }) — 이 프로그램의 관리범위 안 인원만.
+     각 줄: {ou_id, org, company, site, dept, emp_no, name, pos, grade, duty, job_kind, job, hire, leave, status, gender, birth, work_type, perm:'edit'|'view'} */
+  var RCACHE = {};
+  function roster(app, force) {
+    app = app || 'stim';
+    if (!force && RCACHE[app] && Date.now() - RCACHE[app].t < 60000) return Promise.resolve(RCACHE[app].d);
+    return rpc('roster_get', { p_app: app }).then(function (d) { d = d && d.ok ? d : { ok: false, rows: [], meta: [] }; d.rows = d.rows || [];
+      d.live = d.rows.filter(function (r) { return !/퇴사/.test(r.status || '') && !(r.leave && r.leave < new Date().toISOString().slice(0, 10)); });
+      RCACHE[app] = { t: Date.now(), d: d }; return d; });
+  }
+  // 명부 인원을 사업장 목록(list, 이름 칸 key)에 맞춰 묶음 → [{site: list 항목|null, name, rows}]
+  function rosterBySite(rows, list, key) {
+    var g = {}, out = []; (rows || []).forEach(function (r) { var k = r.site || ''; (g[k] = g[k] || []).push(r); });
+    Object.keys(g).forEach(function (k) { var al = []; g[k].forEach(function (r) { if (r.dept && al.indexOf(r.dept) < 0) al.push(r.dept); });
+      out.push({ name: k, site: k ? findSite(list || [], k, al, key) : null, rows: g[k], org: g[k][0].org, ou: g[k][0].ou_id }); });
+    return out;
+  }
+  // 이름 칸에 👥 인원명부 고르기 목록을 붙임 — 고르면 onPick(사람). siteName 이 있으면 그 사업장 인원이 먼저
+  function rosterAttach(app, input, siteName, onPick) {
+    if (!input || !root.document) return Promise.resolve(null);
+    return roster(app).then(function (R) {
+      if (!R.ok || !R.live.length) return null; var rows = R.live;
+      if (siteName) { var sub = rows.filter(function (r) { return siteScore(r.site, siteName) >= 1 || siteScore(r.dept, siteName) >= 1; }); rows = sub.concat(rows.filter(function (r) { return sub.indexOf(r) < 0; })); }
+      var id = input.getAttribute('list'); var dl = id && document.getElementById(id);
+      if (!dl) { id = 'stecRoster_' + Math.random().toString(36).slice(2, 8); dl = document.createElement('datalist'); dl.id = id; document.body.appendChild(dl); input.setAttribute('list', id); }
+      var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      dl.innerHTML = rows.slice(0, 800).map(function (r) { return '<option value="' + esc(r.name) + '" label="' + esc([r.site || r.org, r.duty].filter(Boolean).join(' · ')) + '"></option>'; }).join('');
+      if (!input.placeholder || /예:/.test(input.placeholder)) input.placeholder = '👥 인원명부에서 고르거나 입력';
+      if (!input._stecRoster) { input._stecRoster = true; input.addEventListener('change', function () { var v = input.value.trim(); var r = null; for (var i = 0; i < rows.length; i++) if (rows[i].name === v) { r = rows[i]; break; } if (r && onPick) onPick(r); }); }
+      return rows;
+    }).catch(function () { return null; });
+  }
+  function age(birth, at) { if (!birth) return null; var b = new Date(birth), t = at ? new Date(at) : new Date(); if (isNaN(b)) return null; var a = t.getFullYear() - b.getFullYear(); if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a--; return a; }
   function num(v, d) { if (v === '' || v == null) return d === undefined ? null : d; var n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : (d === undefined ? null : d); }
   function companyInfo(name) { var n = norm(name), L = companies(); for (var i = 0; i < L.length; i++) if (norm(L[i].name) === n || norm(L[i].full) === n) return L[i]; return null; }
 
@@ -607,7 +664,7 @@
   if (typeof document !== 'undefined') start();
 
   var api = { pdfToRows: pdfToRows, pdfWorkbook: pdfWorkbook, pdfLines: pdfLines, pdfRead: pdfRead, MAIN: MAIN, SPEC: C, PROGRAMS: PROGRAMS, ORG_TYPES: ORG_TYPES, programSpec: programSpec, cache: cache, refresh: refresh, save: save,
-    companies: companies, orgs: orgs, sites: sites, orgKey: orgKey, orgOf: orgOf, companyInfo: companyInfo, color: color,
+    companies: companies, orgs: orgs, sites: sites, rsites: rsites, roster: roster, rosterBySite: rosterBySite, rosterAttach: rosterAttach, findSite: findSite, siteScore: siteScore, age: age, orgKey: orgKey, orgOf: orgOf, companyInfo: companyInfo, color: color,
     branchKeys: branchKeys, colors: colors, mergeBranchObjs: mergeBranchObjs, mergeSites: mergeSites,
     buildWorkbook: buildWorkbook, loadExcel: loadExcel, plan: plan, mergeList: mergeList, readSheet: readSheet,
     register: register, open: open, pdfUrl: pdfUrl, fileName: fileName, norm: norm };
