@@ -269,6 +269,34 @@
       return rows;
     }).catch(function () { return null; });
   }
+  /* 인사 시스템 「사원명부」 원본 엑셀(번호 · 사번 · 성명 · 본부 · 상위부서 · 소속부서 … 50칸)을 그대로 읽음
+     rows: 시트의 2차원 배열 → 명부 줄 목록(통합관리 콘솔 인원명부와 같은 모양) 또는 null(사원명부가 아님)
+     · 주민번호 · 주소 · 휴대폰 · 이메일 · 신장 · 몸무게 · 학력 · 군복무 · 추천인 칸은 읽지 않음
+     · 사업장 = 소속부서에서 끝의 (보안)·(미화)… 표시를 뗀 이름 → rosterBySite 가 프로그램의 사업장 이름과 맞춤 */
+  var RS_HDR = { emp_no: ['사번'], name: ['성명'], hq: ['본부'], branch: ['상위부서'], dept: ['소속부서', '부서'], dept_code: ['부서코드'], pos: ['직위'], grade: ['직급'],
+    duty: ['직책'], emp_kind: ['직원구분'], job_group: ['직군'], job_kind: ['직종'], job: ['직무'], pay_type: ['급여유형'], hire: ['입사일'], group_hire: ['그룹입사일'],
+    status: ['재직상태'], leave: ['퇴사일'], contract_from: ['계약시작일'], contract_to: ['계약종료일'], gender: ['성별'], birth: ['생년월일'], work_type: ['근무유형'], company: ['근무지'] };
+  var RS_DATE = { hire: 1, group_hire: 1, leave: 1, contract_from: 1, contract_to: 1, birth: 1 };
+  function rsDate(v) { if (v == null || v === '') return ''; if (typeof v === 'string' && /^\d{5}(\.\d+)?$/.test(v.trim())) v = +v; if (v instanceof Date) return isNaN(v) ? '' : new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + v * 864e5).toISOString().slice(0, 10);
+    var m = String(v).trim().match(/^(\d{4})[-./년\s]*(\d{1,2})[-./월\s]*(\d{1,2})/); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
+  function rsCellV(v) { if (v == null) return ''; if (v instanceof Date) return v; if (typeof v === 'object') { if (v.richText) return v.richText.map(function (t) { return t.text; }).join(''); if ('result' in v) return v.result == null ? '' : v.result; if (v.text) return v.text; if ('v' in v) return v.v; if ('w' in v) return v.w; return ''; } return v; }
+  function rsSiteOf(dept) { var d = String(dept || '').trim(), p; var tag = /\s*\((?:보안|미화|주차|영선|시설|안내|조리|경비|청소|보안\(일반\)|미화\(일반\)|\d{2,4}년|단기)\)\s*$/;
+    do { p = d; d = d.replace(tag, '').trim(); } while (d !== p); return d.replace(/^주식회사\s*|\s*주식회사$/g, '').trim(); }
+  function isRosterSheet(rows) { return rosterHead(rows) >= 0; }
+  function rosterHead(rows) { for (var r = 0; r < Math.min((rows || []).length, 15); r++) { var h = (rows[r] || []).map(function (v) { return String(rsCellV(v)).replace(/\s/g, ''); });
+      if (h.indexOf('성명') >= 0 && (h.indexOf('소속부서') >= 0 || h.indexOf('상위부서') >= 0) && (h.indexOf('사번') >= 0 || h.indexOf('입사일') >= 0)) return r; } return -1; }
+  function rosterRead(rows) {
+    var hr = rosterHead(rows); if (hr < 0) return null;
+    var h = (rows[hr] || []).map(function (v) { return String(rsCellV(v)).replace(/\s/g, ''); }), map = {};
+    Object.keys(RS_HDR).forEach(function (k) { for (var i = 0; i < RS_HDR[k].length; i++) { var c = h.indexOf(RS_HDR[k][i]); if (c >= 0) { map[k] = c; break; } } });
+    var out = [];
+    for (var r = hr + 1; r < rows.length; r++) { var row = rows[r] || [], o = {};
+      Object.keys(map).forEach(function (k) { var v = rsCellV(row[map[k]]); o[k] = RS_DATE[k] ? rsDate(v) : String(v == null ? '' : v).trim(); });
+      if (!o.name) continue; o.company = String(o.company || '').replace(/\(주\)|㈜|주식회사/g, '').trim(); o.site = rsSiteOf(o.dept); o.org = o.branch || ''; out.push(o); }
+    out.live = out.filter(function (x) { return !/퇴사/.test(x.status || '') && !(x.leave && x.leave < new Date().toISOString().slice(0, 10)); });
+    return out;
+  }
   function age(birth, at) { if (!birth) return null; var b = new Date(birth), t = at ? new Date(at) : new Date(); if (isNaN(b)) return null; var a = t.getFullYear() - b.getFullYear(); if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a--; return a; }
   function num(v, d) { if (v === '' || v == null) return d === undefined ? null : d; var n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : (d === undefined ? null : d); }
   function companyInfo(name) { var n = norm(name), L = companies(); for (var i = 0; i < L.length; i++) if (norm(L[i].name) === n || norm(L[i].full) === n) return L[i]; return null; }
@@ -689,7 +717,7 @@
   if (typeof document !== 'undefined') start();
 
   var api = { pdfToRows: pdfToRows, pdfWorkbook: pdfWorkbook, pdfLines: pdfLines, pdfRead: pdfRead, MAIN: MAIN, SPEC: C, PROGRAMS: PROGRAMS, ORG_TYPES: ORG_TYPES, programSpec: programSpec, cache: cache, refresh: refresh, save: save,
-    companies: companies, orgs: orgs, sites: sites, rsites: rsites, roster: roster, rosterBySite: rosterBySite, rosterAttach: rosterAttach, findSite: findSite, siteScore: siteScore, age: age, orgKey: orgKey, orgOf: orgOf, companyInfo: companyInfo, color: color,
+    companies: companies, orgs: orgs, sites: sites, rsites: rsites, roster: roster, rosterBySite: rosterBySite, rosterAttach: rosterAttach, rosterRead: rosterRead, isRosterSheet: isRosterSheet, findSite: findSite, siteScore: siteScore, age: age, orgKey: orgKey, orgOf: orgOf, companyInfo: companyInfo, color: color,
     branchKeys: branchKeys, colors: colors, mergeBranchObjs: mergeBranchObjs, mergeSites: mergeSites,
     buildWorkbook: buildWorkbook, loadExcel: loadExcel, plan: plan, mergeList: mergeList, readSheet: readSheet,
     register: register, open: open, pdfUrl: pdfUrl, fileName: fileName, norm: norm };

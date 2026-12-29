@@ -527,7 +527,7 @@ table.t.acc .pill{white-space:normal;font-size:10.5px;padding:3px 6px;line-heigh
    ===================================================================== */
 (function(){
 'use strict';
-const APP_VERSION = '1.12.1';
+const APP_VERSION = '1.13.0';
 const APP_DATE = '2026-11-19';
 const CREATOR = 'Rat Rae Choi';
 const WEB_URL = 'https://sadness500-boop.github.io/S-Tec-Operations-and-Sales-Integrated-Management-System/';
@@ -2287,6 +2287,7 @@ async function rsPreview(file, cur){
   R.rows.forEach(p => { const co = rsCompany(p.company) || coDef; let ou = rsOrgUnder(p.branch, co && co.id), site = null;
     const asOrg = rsOrgUnder(p.dept, co && co.id); if(asOrg){ ou = asOrg; site = ''; }   // 소속부서가 지사 자체(지사장 · 사무)
     if(!ou && co){ const hq = rsOrgUnder(p.hq, co.id); if(hq) ou = hq; }
+    if(!ou && co && /대표이사|에스텍베스트|^본사$|회사/.test((p.branch || '') + ' ' + (p.dept || ''))){ ou = co; site = ''; }   // v1.13 대표이사 · 본사 직속 인원은 회사 소속(사업장 없음)
     p._ou = ou ? ou.id : ''; p._co = co ? co.name : (p.company || '');
     if(!p._ou){ bad.push(p); return; }
     const k = p.dept; const d = depts[k] = depts[k] || {dept: k, code: p.dept_code, ou: p._ou, n: 0, site: site != null ? site : (k in saved ? saved[k] : rsMatch(k, cands.filter(c => !c.org || c.org === p._ou).length ? cands.filter(c => !c.org || c.org === p._ou) : cands)), fixed: site === ''};
