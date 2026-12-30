@@ -105,13 +105,13 @@ begin
   delete from public.roster where ou_id = any(p_ous);
   insert into public.roster(ou_id, company, branch, dept, dept_code, site, emp_no, name, pos, grade, duty, emp_kind, job_group, job_kind, job,
                             pay_type, hire, group_hire, status, probation, probation_end, leave, contract_from, contract_to, gender, birth, work_type, updated_by)
-  select r->>'ou_id', left(coalesce(r->>'company',''),60), left(coalesce(r->>'branch',''),60), left(coalesce(r->>'dept',''),120), left(coalesce(r->>'dept_code',''),30),
-         left(coalesce(r->>'site',''),120), left(coalesce(r->>'emp_no',''),30), left(coalesce(r->>'name',''),40), left(coalesce(r->>'pos',''),30), left(coalesce(r->>'grade',''),30),
-         left(coalesce(r->>'duty',''),40), left(coalesce(r->>'emp_kind',''),30), left(coalesce(r->>'job_group',''),30), left(coalesce(r->>'job_kind',''),40), left(coalesce(r->>'job',''),40),
-         left(coalesce(r->>'pay_type',''),20), public._rdate(r->>'hire'), public._rdate(r->>'group_hire'), left(coalesce(r->>'status',''),20), left(coalesce(r->>'probation',''),10),
-         public._rdate(r->>'probation_end'), public._rdate(r->>'leave'), public._rdate(r->>'contract_from'), public._rdate(r->>'contract_to'),
-         left(coalesce(r->>'gender',''),4), public._rdate(r->>'birth'), left(coalesce(r->>'work_type',''),40), auth.uid()
-    from jsonb_array_elements(p_rows) r;
+  select x->>'ou_id', left(coalesce(x->>'company',''),60), left(coalesce(x->>'branch',''),60), left(coalesce(x->>'dept',''),120), left(coalesce(x->>'dept_code',''),30),
+         left(coalesce(x->>'site',''),120), left(coalesce(x->>'emp_no',''),30), left(coalesce(x->>'name',''),40), left(coalesce(x->>'pos',''),30), left(coalesce(x->>'grade',''),30),
+         left(coalesce(x->>'duty',''),40), left(coalesce(x->>'emp_kind',''),30), left(coalesce(x->>'job_group',''),30), left(coalesce(x->>'job_kind',''),40), left(coalesce(x->>'job',''),40),
+         left(coalesce(x->>'pay_type',''),20), public._rdate(x->>'hire'), public._rdate(x->>'group_hire'), left(coalesce(x->>'status',''),20), left(coalesce(x->>'probation',''),10),
+         public._rdate(x->>'probation_end'), public._rdate(x->>'leave'), public._rdate(x->>'contract_from'), public._rdate(x->>'contract_to'),
+         left(coalesce(x->>'gender',''),4), public._rdate(x->>'birth'), left(coalesce(x->>'work_type',''),40), auth.uid()
+    from jsonb_array_elements(p_rows) x;   -- v1.13.1 별칭 x (변수 r 과 이름이 겹쳐 "column reference r is ambiguous" 오류 났음)
   get diagnostics n = row_count;
   foreach o in array p_ous loop
     insert into public.roster_meta(ou_id, rows, file, note, updated_at, updated_by, by_name)
@@ -229,7 +229,7 @@ begin
      where d.k like 'site:%'
        and (me.role in ('owner','admin') or public._ou_under(coalesce(d.v->'site'->>'org', ''), m.orgs))
     union all
-    select json_build_object('id', 'r:' || s->>'name', 'name', s->>'name', 'org', s->>'ou', 'n', (s->>'total')::int, 'roster', true)
+    select json_build_object('id', 'r:' || (s->>'name'), 'name', s->>'name', 'org', s->>'ou', 'n', (s->>'total')::int, 'roster', true)
       from jsonb_array_elements(public._roster_sites()) s
      where not exists (select 1 from public.shared_data d where d.k like 'site:%' and public._rnorm(d.v->'site'->>'name') = public._rnorm(s->>'name'))
        and (me.role in ('owner','admin') or public._ou_under(s->>'ou', m.orgs))) q), '[]'::json);
